@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Code Patcher (JSON-Based Code Modifier)</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --panel: #ffffff;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --muted: #64748b;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --success: #16a34a;
+    --danger: #dc2626;
+    --code-bg: #f8fafc;
+  }
+
+
+  * {
+    box-sizing: border-box;
+  }
+
+
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+
+  .container {
+    max-width: 1300px;
+    margin: auto;
+  }
+
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+
+  h1 {
+    margin: 0;
+    font-size: 22px;
+  }
+
+
+  .description {
+    color: var(--muted);
+    margin: 4px 0 0 0;
+    font-size: 14px;
+  }
+
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+
+  .panel {
+    background: var(--panel);
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+
+
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+
+  .panel h2 {
+    font-size: 16px;
+    margin: 0;
+  }
+
+
+  .badge {
+    font-size: 12px;
+    background: #eff6ff;
+    color: var(--primary);
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-weight: 600;
+  }
+
+
+  textarea {
+    width: 100%;
+    min-height: 320px;
+    resize: vertical;
+    padding: 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    outline: none;
+    font-family: "JetBrains Mono", Consolas, "Courier New", monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    background: var(--code-bg);
+    color: #0f172a;
+    tab-size: 2;
+  }
+
+
+  textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  }
+
+
+  #result {
+    min-height: 360px;
+    background: #f1f5f9;
+  }
+
+
+  .controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+
+  .btn-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+
+  button {
+    border: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 13px;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+
+  button:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+  }
+
+
+  .run {
+    background: var(--primary);
+    color: white;
+    font-size: 14px;
+    padding: 11px 24px;
+  }
+
+
+  .copy {
+    background: var(--success);
+    color: white;
+  }
+
+
+  .prompt-btn {
+    background: #4f46e5;
+    color: white;
+  }
+
+
+  .secondary {
+    background: #e2e8f0;
+    color: #334155;
+  }
+
+
+  .checkbox-label {
+    font-size: 13px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+
+  #status {
+    margin-top: 14px;
+    padding: 14px;
+    border-radius: 8px;
+    display: none;
+    white-space: pre-wrap;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+
+  .success {
+    display: block !important;
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+  }
+
+
+  .error {
+    display: block !important;
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+  }
+
+
+  .info {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 8px;
+    line-height: 1.5;
+  }
+
+
+  /* Modal Popup Styles */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(2px);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+
+  .modal-overlay.open {
+    display: flex;
+  }
+
+
+  .modal-box {
+    background: var(--panel);
+    width: 100%;
+    max-width: 760px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    animation: modalFadeIn 0.15s ease-out;
+  }
+
+
+  @keyframes modalFadeIn {
+    from { opacity: 0; transform: scale(0.97); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+
+  .modal-header h3 {
+    margin: 0;
+    font-size: 18px;
+  }
+
+
+  .close-icon {
+    background: transparent;
+    color: var(--muted);
+    font-size: 20px;
+    padding: 4px 10px;
+    line-height: 1;
+  }
+
+
+  .close-icon:hover {
+    background: #f1f5f9;
+    color: var(--text);
+  }
+
+
+  .modal-desc {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+
+  #promptTextarea {
+    min-height: 340px;
+    background: #f8fafc;
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+
+  .modal-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+
+  #modalCopyNotice {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--success);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+
+  #modalCopyNotice.show {
+    opacity: 1;
+  }
+
+
+  @media (max-width: 900px) {
+    .grid-2 {
+      grid-template-columns: 1fr;
+    }
+    body {
+      padding: 12px;
+    }
+  }
+</style>
+</head>
+<body>
+
+
+<div class="container">
+  <header>
+    <div>
+      <h1>Code Patcher</h1>
+      <p class="description">Safely replace, delete, or insert parts of massive codebases using JSON instructions without pasting thousands of lines back and forth.</p>
+    </div>
+    <button class="prompt-btn" onclick="openPromptModal()">📋 Copy AI JSON Prompt Rules</button>
+  </header>
+
+
+  <div class="grid-2">
+    <!-- 1. Existing Code -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2>1. Existing Code</h2>
+        <span class="badge" id="lineCount">0 lines</span>
+      </div>
+      <textarea id="oldCode" spellcheck="false" placeholder="Paste your existing full code here..." oninput="updateLineCount()"></textarea>
+    </div>
+
+
+    <!-- 2. JSON Instructions -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2>2. JSON Instructions</h2>
+        <span class="badge">replace / delete / insert_before / insert_after</span>
+      </div>
+      <textarea id="jsonInput" spellcheck="false" placeholder="Paste generated JSON instructions here... (Markdown ```json blocks are automatically stripped)"></textarea>
+      <p class="info">
+        • <b>action</b>: <code>replace</code>, <code>delete</code>, <code>insert_before</code>, or <code>insert_after</code><br>
+        • <b>before / after</b>: Optional surrounding context to uniquely identify duplicate code blocks
+      </p>
+    </div>
+  </div>
+
+
+  <!-- Execution Controls -->
+  <div class="panel">
+    <div class="controls">
+      <div class="btn-group">
+        <button class="run" onclick="runReplacement()">▶ RUN</button>
+        <button class="secondary" onclick="loadExample()">Load Example</button>
+        <button class="secondary" onclick="applyResultToOld()">Move Result to Existing Code</button>
+        <button class="secondary" onclick="resetAll()">Reset</button>
+      </div>
+      <label class="checkbox-label">
+        <input type="checkbox" id="normalizeLineEndings" checked>
+        Normalize line endings (\r\n → \n) to prevent mismatch errors
+      </label>
+    </div>
+    <div id="status"></div>
+  </div>
+
+
+  <!-- 3. Updated Code -->
+  <div class="panel">
+    <div class="panel-header">
+      <h2>3. Updated Code</h2>
+      <div class="btn-group">
+        <button class="copy" onclick="copyResult()">Copy Code</button>
+        <button class="secondary" onclick="downloadResult()">Download File</button>
+      </div>
+    </div>
+    <textarea id="result" spellcheck="false" readonly placeholder="Updated code will appear here after clicking RUN..."></textarea>
+  </div>
+</div>
+
+
+<!-- Prompt Rules Popup Modal -->
+<div class="modal-overlay" id="promptModal" onclick="handleModalBackdrop(event)">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-header">
+      <h3 id="modalTitle">JSON Patch Prompt Rules</h3>
+      <button class="close-icon" onclick="closePromptModal()" title="Close">&times;</button>
+    </div>
+    <p class="modal-desc">
+      Copy this prompt and send it to your chat assistant along with your codebase so it outputs compatible JSON patches instead of full files.
+    </p>
+    <textarea id="promptTextarea" readonly spellcheck="false"></textarea>
+    <div class="modal-footer">
+      <span id="modalCopyNotice">✓ Copied to clipboard!</span>
+      <div class="btn-group">
+        <button class="secondary" onclick="closePromptModal()">Close</button>
+        <button class="copy" onclick="copyPromptFromModal()">Copy Prompt</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<script>
+const AI_PROMPT_TEMPLATE = `From now on, whenever I ask you to modify, add, or delete parts of my code, DO NOT output the entire file. Instead, output ONLY a valid JSON object following the exact schema and rules below so I can apply it with my automated JSON code patcher.
+
+
+### STRICT RULES:
+1. Output ONLY raw valid JSON (or a single \`\`\`json code block). Do NOT include any conversational text, explanations, or comments outside the JSON.
+2. Inside JSON strings, properly escape all special characters (\\n for newlines, \\" for double quotes, \\\\ for backslashes).
+3. "action" must be strictly one of:
+   - "replace": Replace old_code with new_code.
+   - "delete": Remove old_code completely (new_code should be "").
+   - "insert_before": Insert new_code immediately before old_code.
+   - "insert_after": Insert new_code immediately after old_code.
+4. "old_code" must match the target code in my existing file character-for-character (including exact indentation, spaces, and line breaks).
+5. Uniqueness Guarantee (before & after): My patcher requires the match to be 100% unique. If "old_code" could appear more than once in the file (e.g., return true;, </div>, or common variable names), you MUST include enough preceding characters/lines in "before" and/or following characters/lines in "after" so that before + old_code + after occurs ONLY ONCE in the entire codebase. If old_code is already completely unique on its own, leave "before": "" and "after": "".
+6. If multiple changes depend on each other, order the objects inside "operations" sequentially from top to bottom as they should be applied.
+
+
+### REQUIRED JSON SCHEMA:
+{
+  "operations": [
+    {
+      "action": "replace",
+      "before": "exact preceding context or empty string",
+      "old_code": "exact target code to find",
+      "after": "exact following context or empty string",
+      "new_code": "replacement or inserted code"
+    }
+  ]
+}
+
+
+If you understand these rules, reply only with "READY" and wait for my code or modification request.`;
+
+
+// Initialize prompt textarea content
+document.getElementById("promptTextarea").value = AI_PROMPT_TEMPLATE;
+
+
+// Modal Controls
+function openPromptModal() {
+  const modal = document.getElementById("promptModal");
+  const notice = document.getElementById("modalCopyNotice");
+  notice.classList.remove("show");
+  modal.classList.add("open");
+  const textarea = document.getElementById("promptTextarea");
+  textarea.focus();
+  textarea.select();
+}
+
+
+function closePromptModal() {
+  document.getElementById("promptModal").classList.remove("open");
+}
+
+
+function handleModalBackdrop(event) {
+  if (event.target.id === "promptModal") {
+    closePromptModal();
+  }
+}
+
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    closePromptModal();
+  }
+});
+
+
+async function copyPromptFromModal() {
+  const textarea = document.getElementById("promptTextarea");
+  const notice = document.getElementById("modalCopyNotice");
+
+
+  try {
+    await navigator.clipboard.writeText(textarea.value);
+  } catch (e) {
+    textarea.focus();
+    textarea.select();
+    document.execCommand("copy");
+  }
+
+
+  notice.classList.add("show");
+  setTimeout(() => {
+    notice.classList.remove("show");
+  }, 2500);
+}
+
+
+// Update line count badge
+function updateLineCount() {
+  const code = document.getElementById("oldCode").value;
+  const lines = code ? code.split(/\r\n|\r|\n/).length : 0;
+  document.getElementById("lineCount").textContent = `${lines.toLocaleString()} lines`;
+}
+
+
+// Strip markdown ```json wrappers if pasted directly from chat
+function cleanJsonText(raw) {
+  let cleaned = raw.trim();
+  if (cleaned.startsWith("```")) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  }
+  return cleaned;
+}
+
+
+// Normalize CRLF to LF
+function normalizeStr(str, shouldNormalize) {
+  if (typeof str !== "string") return "";
+  return shouldNormalize ? str.replace(/\r\n/g, "\n") : str;
+}
+
+
+// Main Replacement Engine
+function runReplacement() {
+  const shouldNormalize = document.getElementById("normalizeLineEndings").checked;
+  const originalCodeRaw = document.getElementById("oldCode").value;
+  const jsonTextRaw = document.getElementById("jsonInput").value;
+  const resultArea = document.getElementById("result");
+  const status = document.getElementById("status");
+
+
+  status.className = "";
+  status.style.display = "none";
+  resultArea.value = "";
+
+
+  try {
+    if (!originalCodeRaw.trim()) {
+      throw new Error("Please enter the existing code in Section 1.");
+    }
+    if (!jsonTextRaw.trim()) {
+      throw new Error("Please enter JSON instructions in Section 2.");
+    }
+
+
+    // 1. Parse JSON
+    let data;
+    try {
+      data = JSON.parse(cleanJsonText(jsonTextRaw));
+    } catch (e) {
+      throw new Error(`Invalid JSON syntax. Check quotes, brackets, or trailing commas.\n(${e.message})`);
+    }
+
+
+    // Support both root array and { "operations": [...] }
+    const operations = Array.isArray(data) ? data : data.operations;
+
+
+    if (!operations || !Array.isArray(operations) || operations.length === 0) {
+      throw new Error("JSON must contain a non-empty 'operations' array.");
+    }
+
+
+    let updatedCode = normalizeStr(originalCodeRaw, shouldNormalize);
+    const logs = [];
+    const allowedActions = ["replace", "delete", "insert_before", "insert_after"];
+
+
+    // 2. Execute operations sequentially
+    for (let i = 0; i < operations.length; i++) {
+      const op = operations[i];
+      const stepLabel = `[Operation ${i + 1}]`;
+
+
+      if (!allowedActions.includes(op.action)) {
+        throw new Error(`${stepLabel} Unsupported action: "${op.action}"\n(Allowed: replace, delete, insert_before, insert_after)`);
+      }
+
+
+      const before = normalizeStr(op.before ?? "", shouldNormalize);
+      const targetCode = normalizeStr(op.old_code ?? op.target_code ?? "", shouldNormalize);
+      const after = normalizeStr(op.after ?? "", shouldNormalize);
+      const newCode = normalizeStr(op.new_code ?? "", shouldNormalize);
+
+
+      if (!targetCode) {
+        throw new Error(`${stepLabel} 'old_code' is missing or empty.`);
+      }
+
+
+      if (op.action !== "delete" && typeof newCode !== "string") {
+        throw new Error(`${stepLabel} '${op.action}' requires a string 'new_code'.`);
+      }
+
+
+      // Find all occurrences of targetCode
+      const positions = [];
+      let searchFrom = 0;
+      while (true) {
+        const index = updatedCode.indexOf(targetCode, searchFrom);
+        if (index === -1) break;
+        positions.push(index);
+        searchFrom = index + 1;
+      }
+
+
+      // Filter using surrounding context (before & after)
+      const validPositions = positions.filter(index => {
+        const beforeStart = index - before.length;
+        const afterStart = index + targetCode.length;
+        if (beforeStart < 0) return false;
+
+
+        const actualBefore = updatedCode.slice(beforeStart, index);
+        const actualAfter = updatedCode.slice(afterStart, afterStart + after.length);
+
+
+        return actualBefore === before && actualAfter === after;
+      });
+
+
+      if (validPositions.length === 0) {
+        let hint = "";
+        if (positions.length > 0) {
+          hint = `\n(Note: 'old_code' was found ${positions.length} time(s), but 'before' or 'after' context did not match.)`;
+        }
+        throw new Error(`${stepLabel} No matching code found.\nVerify that indentation, spaces, and line breaks in before, old_code, and after match the original code.${hint}`);
+      }
+
+
+      if (validPositions.length > 1) {
+        throw new Error(`${stepLabel} Multiple matching locations found (${validPositions.length} matches).\nAdd more surrounding context to 'before' or 'after' to uniquely identify the target block.`);
+      }
+
+
+      // Apply modification
+      const targetIndex = validPositions[0];
+      const prefix = updatedCode.slice(0, targetIndex);
+      const suffix = updatedCode.slice(targetIndex + targetCode.length);
+
+
+      if (op.action === "replace") {
+        updatedCode = prefix + newCode + suffix;
+        logs.push(`${stepLabel} Replaced code successfully.`);
+      } else if (op.action === "delete") {
+        updatedCode = prefix + suffix;
+        logs.push(`${stepLabel} Deleted code successfully.`);
+      } else if (op.action === "insert_before") {
+        updatedCode = prefix + newCode + targetCode + suffix;
+        logs.push(`${stepLabel} Inserted code before target successfully.`);
+      } else if (op.action === "insert_after") {
+        updatedCode = prefix + targetCode + newCode + suffix;
+        logs.push(`${stepLabel} Inserted code after target successfully.`);
+      }
+    }
+
+
+    // Display final result
+    resultArea.value = updatedCode;
+    status.textContent = `SUCCESS — ${operations.length} operation(s) completed.\n\n` + logs.join("\n");
+    status.className = "success";
+
+
+  } catch (error) {
+    resultArea.value = "";
+    status.textContent = `ERROR\n\n${error.message}`;
+    status.className = "error";
+  }
+}
+
+
+// Move result to Existing Code for chained patches
+function applyResultToOld() {
+  const result = document.getElementById("result").value;
+  const status = document.getElementById("status");
+  if (!result) {
+    status.textContent = "There is no updated code to move.";
+    status.className = "error";
+    return;
+  }
+  document.getElementById("oldCode").value = result;
+  document.getElementById("jsonInput").value = "";
+  document.getElementById("result").value = "";
+  updateLineCount();
+  status.textContent = "Updated code moved to Section 1 (Existing Code). Ready for the next JSON patch.";
+  status.className = "success";
+}
+
+
+// Copy Result to Clipboard
+async function copyResult() {
+  const result = document.getElementById("result").value;
+  const status = document.getElementById("status");
+
+
+  if (!result) {
+    status.textContent = "There is no result to copy.";
+    status.className = "error";
+    return;
+  }
+
+
+  try {
+    await navigator.clipboard.writeText(result);
+    status.textContent = "Updated code copied to clipboard!";
+    status.className = "success";
+  } catch (e) {
+    const area = document.getElementById("result");
+    area.focus();
+    area.select();
+    document.execCommand("copy");
+    status.textContent = "Updated code copied to clipboard!";
+    status.className = "success";
+  }
+}
+
+
+// Download Result as File
+function downloadResult() {
+  const result = document.getElementById("result").value;
+  if (!result) {
+    alert("There is no result to download.");
+    return;
+  }
+  const blob = new Blob([result], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "updated_code.txt";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+
+// Load Example
+function loadExample() {
+  document.getElementById("oldCode").value =
+`function createMenu() {
+    console.log("Menu");
+    return "Old";
+}
+
+
+function createAccordion() {
+    console.log("Accordion");
+    return "Old";
+}
+
+
+function createTempDebug() {
+    console.log("Delete me");
+}
+
+
+function createSidebar() {
+    console.log("Sidebar");
+    return "Old";
+}`;
+
+
+  document.getElementById("jsonInput").value = JSON.stringify({
+    operations: [
+      {
+        action: "replace",
+        before: "function createAccordion() {\n    ",
+        old_code: "console.log(\"Accordion\");\n    return \"Old\";",
+        after: "\n}",
+        new_code: "console.log(\"New Accordion\");\n    return \"Updated\";"
+      },
+      {
+        action: "delete",
+        before: "\n\n",
+        old_code: "function createTempDebug() {\n    console.log(\"Delete me\");\n}",
+        after: "\n\nfunction createSidebar()"
+      },
+      {
+        action: "insert_after",
+        before: "",
+        old_code: "function createSidebar() {\n    console.log(\"Sidebar\");\n    return \"Old\";\n}",
+        after: "",
+        new_code: "\n\nfunction createFooter() {\n    console.log(\"Footer Added\");\n}"
+      }
+    ]
+  }, null, 2);
+
+
+  document.getElementById("result").value = "";
+  updateLineCount();
+  const status = document.getElementById("status");
+  status.className = "";
+  status.style.display = "none";
+}
+
+
+// Reset All Fields
+function resetAll() {
+  document.getElementById("oldCode").value = "";
+  document.getElementById("jsonInput").value = "";
+  document.getElementById("result").value = "";
+  updateLineCount();
+  const status = document.getElementById("status");
+  status.textContent = "";
+  status.className = "";
+  status.style.display = "none";
+}
+</script>
+
+
+</body>
+</html>
+
